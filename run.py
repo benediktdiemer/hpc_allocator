@@ -610,7 +610,7 @@ def collectGroupData(verbose = False):
                 raise Exception('Expected "User" in sbalance return, found "%s".' % (w[0]))
             usr = w[1].strip()
             if not usr in groups[grp]['users']:
-                raise Exception('Found user "%s" in sbalance return but not in group users.' % (usr))
+                raise Exception('Found user "%s" in sbalance return but not in users of group %s.' % (usr, grp))
             groups[grp]['users'][usr]['su_usage'] = float(w[3]) * 1000.0
             i += 1
 
