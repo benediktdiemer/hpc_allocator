@@ -617,13 +617,9 @@ def collectGroupData(verbose = False):
             if w[0] != 'User':
                 raise Exception('Expected "User" in sbalance return, found "%s".' % (w[0]))
             usr = w[1].strip()
-            
             # It is possible that users do not appear in scratch_quota command but do in sbalance.
             if not usr in groups[grp]['users']:
                 addUser(usr, groups, all_users)
-
-            #    raise Exception('Found user "%s" in sbalance return but not in users of group %s.' % (usr, grp))
-            
             groups[grp]['users'][usr]['su_usage'] = float(w[3]) * 1000.0
             i += 1
 
