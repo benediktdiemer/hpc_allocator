@@ -505,6 +505,48 @@ def collectUserData(verbose = False):
 
 def collectGroupData(verbose = False):
     
+    def addUser(usr, groups, all_users):
+
+        # Get user details from known users if possible. Weight may or may not have been set.
+        weight = None
+        user_active = True
+        if usr in known_users:
+            ptype = known_users[usr]['people_type']
+            past_user = known_users[usr]['past_user']
+            if 'active' in known_users[usr]:
+                user_active = known_users[usr]['active']
+            if 'weight' in known_users[usr]:
+                weight = known_users[usr]['weight']
+        else:
+            print('    Could not find group %-12s user %-12s in user list. Setting weight to default.' % (grp, usr))
+            ptype = 'tbd'
+            past_user = False
+        
+        # If weight has not been set explicitly, make it zero for past users and dependent on 
+        # people type otherwise.
+        if weight is None:
+            if past_user:
+                weight = 0.0
+            else:
+                weight = cfg['people_types'][ptype]['weight']
+        groups[grp]['users'][usr]['people_type'] = ptype
+        groups[grp]['users'][usr]['past_user'] = past_user
+        groups[grp]['users'][usr]['active'] = user_active
+        groups[grp]['users'][usr]['weight'] = weight
+        groups[grp]['users'][usr]['multi_grp'] = False
+        groups[grp]['users'][usr]['su_usage'] = 0.0
+
+
+        # Add user to all-list to check for duplicates
+        if usr in all_users:
+            all_users[usr] += 1
+        else:
+            all_users[usr] = 1
+        
+        return
+    
+    # ---------------------------------------------------------------------------------------------
+    
     cfg = config.getConfig()
     
     # In test mode, we just load a previously determined set of group data
@@ -554,40 +596,8 @@ def collectGroupData(verbose = False):
             groups[grp]['users'][usr] = {}
             groups[grp]['users'][usr]['scratch_usage'] = utils.getSizeFromString(w[1], w[2])
             
-            # Get user details from known users if possible. Weight may or may not have been set.
-            weight = None
-            user_active = True
-            if usr in known_users:
-                ptype = known_users[usr]['people_type']
-                past_user = known_users[usr]['past_user']
-                if 'active' in known_users[usr]:
-                    user_active = known_users[usr]['active']
-                if 'weight' in known_users[usr]:
-                    weight = known_users[usr]['weight']
-            else:
-                print('    Could not find group %-12s user %-12s in user list. Setting weight to default.' % (grp, usr))
-                ptype = 'tbd'
-                past_user = False
-            
-            # If weight has not been set explicitly, make it zero for past users and dependent on 
-            # people type otherwise.
-            if weight is None:
-                if past_user:
-                    weight = 0.0
-                else:
-                    weight = cfg['people_types'][ptype]['weight']
-            groups[grp]['users'][usr]['people_type'] = ptype
-            groups[grp]['users'][usr]['past_user'] = past_user
-            groups[grp]['users'][usr]['active'] = user_active
-            groups[grp]['users'][usr]['weight'] = weight
-            groups[grp]['users'][usr]['multi_grp'] = False
-            groups[grp]['users'][usr]['su_usage'] = 0.0
-            
-            # Add user to all-list to check for duplicates
-            if usr in all_users:
-                all_users[usr] += 1
-            else:
-                all_users[usr] = 1
+            # Add new user
+            addUser(usr, groups, all_users)
             
             # Move on to next line in output
             i += 1
@@ -609,8 +619,13 @@ def collectGroupData(verbose = False):
             if w[0] != 'User':
                 raise Exception('Expected "User" in sbalance return, found "%s".' % (w[0]))
             usr = w[1].strip()
+            
+            # It is possible that users do not appear in scratch_quota command but do in sbalance.
             if not usr in groups[grp]['users']:
-                raise Exception('Found user "%s" in sbalance return but not in users of group %s.' % (usr, grp))
+                addUser(usr, groups, all_users)
+
+            #    raise Exception('Found user "%s" in sbalance return but not in users of group %s.' % (usr, grp))
+            
             groups[grp]['users'][usr]['su_usage'] = float(w[3]) * 1000.0
             i += 1
 
