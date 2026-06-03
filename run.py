@@ -507,6 +507,8 @@ def collectGroupData(verbose = False):
     
     def addUser(usr, groups, all_users):
 
+        groups[grp]['users'][usr] = {}
+
         # Get user details from known users if possible. Weight may or may not have been set.
         weight = None
         user_active = True
@@ -589,16 +591,12 @@ def collectGroupData(verbose = False):
             raise Exception('Expected "# User quotas" in line 4 of output.')
         i += 2
         
-        # Find users in list
+        # Find users in list, add them to groups, and set scratch usage
         while i < len(ll):
             w = ll[i].split()
             usr = w[0]
-            groups[grp]['users'][usr] = {}
-            groups[grp]['users'][usr]['scratch_usage'] = utils.getSizeFromString(w[1], w[2])
-            
-            # Add new user
             addUser(usr, groups, all_users)
-            
+            groups[grp]['users'][usr]['scratch_usage'] = utils.getSizeFromString(w[1], w[2])
             # Move on to next line in output
             i += 1
 
