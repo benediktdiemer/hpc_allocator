@@ -16,12 +16,26 @@ import config
 first_quarter_year = 2025
 first_quarter_idx = 4
 
+# If debug user is None, nothing is output; otherwise additional debug about the user is written
+# to console.
+debug_usr = None
+
 ###################################################################################################
 
 def printLine():
 
     print('--------------------------------------------------------------------------------')
 
+    return
+
+###################################################################################################
+
+def debugUsr(usr, s):
+    
+    if debug_usr is not None:
+        if usr == debug_usr:
+            print('    DEBUG USER %s: %s' % (debug_usr, s))
+    
     return
 
 ###################################################################################################

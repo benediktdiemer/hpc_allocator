@@ -250,6 +250,7 @@ def checkStatus(days_future = 0, verbose = False):
             # Add current users
             prd_new['groups'][grp]['users'] = {}
             for usr in grps_cur[grp]['users']:
+                utils.debugUsr(usr, 'Adding current user to new groups.')
                 prd_new['groups'][grp]['users'][usr] = {}
                 for k in grps_cur[grp]['users'][usr].keys():
                     if k == 'su_usage':
@@ -273,7 +274,10 @@ def checkStatus(days_future = 0, verbose = False):
             
             # Update old period with final usage and set penalty, if allocation exceeded
             if grp in prd_old['groups']:
-                prd_old['groups'][grp]['su_usage'] = grp_su_usage_cum - prd_old['groups'][grp]['su_usage_start']
+                if prd_old['groups'][grp]['su_usage_start'] < grp_su_usage_cum:
+                    prd_old['groups'][grp]['su_usage'] = grp_su_usage_cum - prd_old['groups'][grp]['su_usage_start']
+                else:
+                    prd_old['groups'][grp]['su_usage'] = prd_old['groups'][grp]['su_usage_start']
                 penalty_old = prd_old['groups'][grp]['penalty_new']
                 if prd_old['groups'][grp]['su_usage'] > prd_old['groups'][grp]['alloc']:
                     penalty_old += prd_old['groups'][grp]['su_usage'] - prd_old['groups'][grp]['alloc']
@@ -290,6 +294,8 @@ def checkStatus(days_future = 0, verbose = False):
             all_users = list(set(all_users))
             for usr in all_users:
 
+                utils.debugUsr(usr, 'Found in all_users.')
+
                 # Find old cumulative usage
                 if new_quarter:
                     if (grp in grps_prev) and (usr in grps_prev[grp]['users']):
@@ -301,19 +307,33 @@ def checkStatus(days_future = 0, verbose = False):
                     # In new quarter, cumulative usage always starts at zero
                     if usr in prd_new['groups'][grp]['users']:
                         prd_new['groups'][grp]['users'][usr]['su_usage_start'] = 0.0
+                    utils.debugUsr(usr, 'Since new quarter, set cumulative SU usage to %.1f.' % (usr_su_usage_cum))
                 else:
                     if usr in prd_new['groups'][grp]['users']:
                         # User is in current quarter, we take current cumulative usage
                         usr_su_usage_cum = grps_cur[grp]['users'][usr]['su_usage']
                         prd_new['groups'][grp]['users'][usr]['su_usage_start'] = usr_su_usage_cum
+                        utils.debugUsr(usr, 'Found user in new period, cumulative SU is %.1f.' % (usr_su_usage_cum))
                     else:
                         # User is not in current period, so can only be on this list because they 
                         # were in the old period.
                         usr_su_usage_cum = prd_old['groups'][grp]['users'][usr]['su_usage']
+                        utils.debugUsr(usr, 'Did not find user in new period, set cumulative SU to old value of %.1f.' % (usr_su_usage_cum))
 
                 # Set usage in old period
                 if (grp in prd_old['groups']) and (usr in prd_old['groups'][grp]['users']):
-                    prd_old['groups'][grp]['users'][usr]['su_usage'] = usr_su_usage_cum - prd_old['groups'][grp]['users'][usr]['su_usage_start']
+                    if prd_old['groups'][grp]['users'][usr]['su_usage_start'] < usr_su_usage_cum:
+                        prd_old['groups'][grp]['users'][usr]['su_usage'] = usr_su_usage_cum - prd_old['groups'][grp]['users'][usr]['su_usage_start']
+                        utils.debugUsr(usr, 'In old period, set usage %.1f - %.1f = %.1f.' \
+                                       % (usr_su_usage_cum, prd_old['groups'][grp]['users'][usr]['su_usage_start'], 
+                                          prd_old['groups'][grp]['users'][usr]['su_usage']))
+                    else:
+                        prd_old['groups'][grp]['users'][usr]['su_usage'] = prd_old['groups'][grp]['users'][usr]['su_usage_start']
+                        utils.debugUsr(usr, 'In old period, set usage to start usage %.1f.' \
+                                       % (prd_old['groups'][grp]['users'][usr]['su_usage']))
+                        
+                    if prd_old['groups'][grp]['users'][usr]['su_usage'] < 0.0:
+                        print('WARNING: Found negative SU usage in previous period for user %s.' % (usr))
                 
                 # Initialize new period, if user exists
                 if usr in prd_new['groups'][grp]['users']:
@@ -383,6 +403,7 @@ def checkStatus(days_future = 0, verbose = False):
             # presumably just added. 
             for usr in grps_cur[grp]['users']:
                 if not usr in prd_cur['groups'][grp]['users']:
+                    utils.debugUsr(usr, 'User not in prd_cur, adding.')
                     print('    Adding user %s to group %s.' % (usr, grp))
                     prd_cur['groups'][grp]['users'][usr] = {}
                     for k in grps_cur[grp]['users'][usr].keys():
@@ -391,6 +412,9 @@ def checkStatus(days_future = 0, verbose = False):
                     prd_cur['groups'][grp]['users'][usr]['su_usage'] = 0.0
                 usr_su_usage_new = grps_cur[grp]['users'][usr]['su_usage'] - prd_cur['groups'][grp]['users'][usr]['su_usage_start']
                 prd_cur['groups'][grp]['users'][usr]['su_usage'] = usr_su_usage_new
+                utils.debugUsr(usr, 'Computed SU usage as %.1f - %.1f = %.1f.' \
+                               % (grps_cur[grp]['users'][usr]['su_usage'], prd_cur['groups'][grp]['users'][usr]['su_usage_start'],
+                                  usr_su_usage_new))
             
             # Compute fraction of allocation and warn users if necessary. In the case where a 
             # group has a finite allocation, we check for fractions that exceed a warning level 
@@ -597,6 +621,7 @@ def collectGroupData(verbose = False):
             usr = w[0]
             addUser(usr, groups, all_users)
             groups[grp]['users'][usr]['scratch_usage'] = utils.getSizeFromString(w[1], w[2])
+            utils.debugUsr(usr, 'Found in scratch_quota, added to list. Usage %.1f.' % (groups[grp]['users'][usr]['scratch_usage']))
             i += 1
 
         # Analyze s_balance to get SU usage
@@ -619,7 +644,9 @@ def collectGroupData(verbose = False):
             # It is possible that users do not appear in scratch_quota command but do in sbalance.
             if not usr in groups[grp]['users']:
                 addUser(usr, groups, all_users)
+                utils.debugUsr(usr, 'Found in sbalance, added to list.')
             groups[grp]['users'][usr]['su_usage'] = float(w[3]) * 1000.0
+            utils.debugUsr(usr, 'From sbalance, found SU usage of %.1f.' % (groups[grp]['users'][usr]['su_usage']))
             i += 1
 
     # Add weights, checking for duplicate users
