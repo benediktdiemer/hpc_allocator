@@ -81,7 +81,12 @@ def printGroupData(groups, w_tot = None,
             if show_su:
                 s1 += ' %8.1f |' % (groups[grp]['users'][usr]['su_usage'] / 1000.0)
             if show_scratch:
-                s1 += ' %8.1f |' % (groups[grp]['users'][usr]['scratch_usage'])
+                if 'scratch_usage' in groups[grp]['users'][usr]:
+                    scratch_usage = groups[grp]['users'][usr]['scratch_usage']
+                else:
+                    scratch_usage = 0.0
+                    #print('NO SCRATCH in grp %s, usr %s' % (grp, usr))
+                s1 += ' %8.1f |' % (scratch_usage)
             ll.append(s1)
 
         ll.append(s2)

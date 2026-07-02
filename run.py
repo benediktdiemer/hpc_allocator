@@ -537,7 +537,7 @@ def collectGroupData(verbose = False):
         groups[grp]['users'][usr]['weight'] = weight
         groups[grp]['users'][usr]['multi_grp'] = False
         groups[grp]['users'][usr]['su_usage'] = 0.0
-
+        groups[grp]['users'][usr]['scratch_usage'] = 0.0
 
         # Add user to all-list to check for duplicates
         if usr in all_users:
@@ -597,7 +597,6 @@ def collectGroupData(verbose = False):
             usr = w[0]
             addUser(usr, groups, all_users)
             groups[grp]['users'][usr]['scratch_usage'] = utils.getSizeFromString(w[1], w[2])
-            # Move on to next line in output
             i += 1
 
         # Analyze s_balance to get SU usage
