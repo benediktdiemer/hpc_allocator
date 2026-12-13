@@ -272,15 +272,15 @@ def checkStatus(days_future = 0, verbose = False):
                 prd_new['groups'][grp]['su_usage_start'] = grp_su_usage_cum
             prd_new['groups'][grp]['su_usage'] = 0.0
             
-            # Update old period with final usage and set penalty, if allocation exceeded
+            # Update old period with final usage and set penalty, if allocation exceeded. The
+            # penalty factor applies only to new overuse; any penalty carried over from earlier
+            # periods (penalty_new) has already been multiplied.
             if grp in prd_old['groups']:
-                if prd_old['groups'][grp]['su_usage_start'] < grp_su_usage_cum:
-                    prd_old['groups'][grp]['su_usage'] = grp_su_usage_cum - prd_old['groups'][grp]['su_usage_start']
-                else:
-                    prd_old['groups'][grp]['su_usage'] = prd_old['groups'][grp]['su_usage_start']
-                penalty_old = prd_old['groups'][grp]['penalty_new']
-                if prd_old['groups'][grp]['su_usage'] > prd_old['groups'][grp]['alloc']:
-                    penalty_old += prd_old['groups'][grp]['su_usage'] - prd_old['groups'][grp]['alloc']
+                grp_old = prd_old['groups'][grp]
+                grp_old['su_usage'] = max(grp_su_usage_cum - grp_old['su_usage_start'], 0.0)
+                penalty_old = grp_old['penalty_new']
+                if grp_old['su_usage'] > grp_old['alloc']:
+                    penalty_old += cfg['penalty_factor'] * (grp_old['su_usage'] - grp_old['alloc'])
             else:
                 penalty_old = 0.0
                 
@@ -316,32 +316,26 @@ def checkStatus(days_future = 0, verbose = False):
                         utils.debugUsr(usr, 'Found user in new period, cumulative SU is %.1f.' % (usr_su_usage_cum))
                     else:
                         # User is not in current period, so can only be on this list because they 
-                        # were in the old period.
-                        usr_su_usage_cum = prd_old['groups'][grp]['users'][usr]['su_usage']
+                        # were in the old period. Their cumulative usage is the start value plus
+                        # the usage last recorded in that period.
+                        usr_old = prd_old['groups'][grp]['users'][usr]
+                        usr_su_usage_cum = usr_old['su_usage_start'] + usr_old['su_usage']
                         utils.debugUsr(usr, 'Did not find user in new period, set cumulative SU to old value of %.1f.' % (usr_su_usage_cum))
 
                 # Set usage in old period
                 if (grp in prd_old['groups']) and (usr in prd_old['groups'][grp]['users']):
-                    if prd_old['groups'][grp]['users'][usr]['su_usage_start'] < usr_su_usage_cum:
-                        prd_old['groups'][grp]['users'][usr]['su_usage'] = usr_su_usage_cum - prd_old['groups'][grp]['users'][usr]['su_usage_start']
-                        utils.debugUsr(usr, 'In old period, set usage %.1f - %.1f = %.1f.' \
-                                       % (usr_su_usage_cum, prd_old['groups'][grp]['users'][usr]['su_usage_start'], 
-                                          prd_old['groups'][grp]['users'][usr]['su_usage']))
-                    else:
-                        prd_old['groups'][grp]['users'][usr]['su_usage'] = prd_old['groups'][grp]['users'][usr]['su_usage_start']
-                        utils.debugUsr(usr, 'In old period, set usage to start usage %.1f.' \
-                                       % (prd_old['groups'][grp]['users'][usr]['su_usage']))
-                        
-                    if prd_old['groups'][grp]['users'][usr]['su_usage'] < 0.0:
+                    usr_old = prd_old['groups'][grp]['users'][usr]
+                    usr_su_usage_diff = usr_su_usage_cum - usr_old['su_usage_start']
+                    if usr_su_usage_diff < 0.0:
                         print('WARNING: Found negative SU usage in previous period for user %s.' % (usr))
+                    usr_old['su_usage'] = max(usr_su_usage_diff, 0.0)
+                    utils.debugUsr(usr, 'In old period, set usage %.1f - %.1f = %.1f.' \
+                                   % (usr_su_usage_cum, usr_old['su_usage_start'], usr_old['su_usage']))
                 
                 # Initialize new period, if user exists
                 if usr in prd_new['groups'][grp]['users']:
                     prd_new['groups'][grp]['users'][usr]['su_usage'] = 0.0
-                
-            # Multiply penalty by penalty factor
-            penalty_old *= cfg['penalty_factor']
-            
+
             # Distinguish the last period in each quarter
             if p < cfg['n_periods'] - 1:
                 alloc_grp = alloc_period * w_frac
@@ -363,16 +357,17 @@ def checkStatus(days_future = 0, verbose = False):
             prd_new['groups'][grp]['penalty_old'] = penalty_old
             prd_new['groups'][grp]['penalty_new'] = penalty_new
 
-            # Write changes to previous period to file
-            if (p == 0) and (dic_q_prev is not None) and (not dry_run):
-                output_file = open(yaml_file_quarter_prev, 'w')
-                yaml.dump(dic_q_prev, output_file)
-                output_file.close()
-
-            # Send out email with allocation details, oversubscription warning, usage in previous 
-            # period, penalties if applicable, and so on to the lead. The members receive a 
+            # Send out email with allocation details, oversubscription warning, usage in previous
+            # period, penalties if applicable, and so on to the lead. The members receive a
             # simplified version that does not state how the allocation was computed.
             messaging.messageNewPeriod(prd_new, prd_old, p, grp, do_send = (not dry_run))
+
+        # Write changes to previous period to file. If the previous period was in this quarter,
+        # it is part of dic_q and is written below.
+        if (p == 0) and (dic_q_prev is not None) and (not dry_run):
+            output_file = open(yaml_file_quarter_prev, 'w')
+            yaml.dump(dic_q_prev, output_file)
+            output_file.close()
 
     # ---------------------------------------------------------------------------------------------
     # If there is no new period: Usage warnings
@@ -555,6 +550,11 @@ def collectGroupData(verbose = False):
                 weight = 0.0
             else:
                 weight = cfg['people_types'][ptype]['weight']
+
+        # Inactive users receive no weight, regardless of whether it was set explicitly
+        if not user_active:
+            weight = 0.0
+
         groups[grp]['users'][usr]['people_type'] = ptype
         groups[grp]['users'][usr]['past_user'] = past_user
         groups[grp]['users'][usr]['active'] = user_active

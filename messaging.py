@@ -63,9 +63,9 @@ def messageNewPeriod(prd_data, prd_data_prev, p, grp, do_send = False):
             if i == 0:
                 continue
             content += ll[i] + '\n'
-        su_usage_cum_old = prd_data_prev['groups'][grp]['su_usage']
-    else:
-        su_usage_cum_old = 0.0
+
+    # The cumulative usage this quarter at the start of the new period (zero in a new quarter)
+    su_usage_cum_old = prd_data['groups'][grp]['su_usage_start']
 
     if is_final_period:
         content += "In this final period of the quarter, all groups are allocated the full remaining allocation for astronomy, namely %.1f kSU." \
@@ -98,7 +98,7 @@ def messageNewPeriod(prd_data, prd_data_prev, p, grp, do_send = False):
         content += "Penalty from previous period(s):                     %7.1f kSU\n" % (prd_data['groups'][grp]['penalty_old'] / 1000.0)
         content += "Your group's allocation for this period:             %7.1f kSU\n" % (prd_data['groups'][grp]['alloc'] / 1000.0)
         content += "Your group's current cumulative usage this quarter:  %7.1f kSU\n" % (su_usage_cum_old / 1000.0)
-        content += "Your group's maximum cumulative usage this period:   %7.1f kSU\n" % ((su_usage_cum_old / 1000.0 + prd_data['groups'][grp]['alloc']) / 1000.0)
+        content += "Your group's maximum cumulative usage this period:   %7.1f kSU\n" % ((su_usage_cum_old + prd_data['groups'][grp]['alloc']) / 1000.0)
         content += '\n'
         content += "It is the responsibility of all group members to monitor your group's usage."
         content += " You will receive a warning email when your group's usage exceeds %d percent of this period's allocation. " \

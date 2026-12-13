@@ -85,7 +85,7 @@ def printGroupData(groups, w_tot = None,
                 str_previous = ''
                 if ('past_user' in groups[grp]['users'][usr]) and (groups[grp]['users'][usr]['past_user']):
                     str_previous += 'x'
-                if ('past_user' in groups[grp]['users'][usr]) and (not groups[grp]['users'][usr]['active']):
+                if ('active' in groups[grp]['users'][usr]) and (not groups[grp]['users'][usr]['active']):
                     str_previous += 'i'
                 if ('multi_grp' in groups[grp]['users'][usr]) and (groups[grp]['users'][usr]['multi_grp']):
                     str_previous += 'm'
